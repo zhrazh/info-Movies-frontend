@@ -2,168 +2,224 @@ import { useEffect, useState } from 'react';
 import './App.css';
 
 import Header from './components/header';
-import WelcomeBanner from './components/welcomeBanner';
-import MovieStats from './components/movieStats';
-import MovieList from './components/movieList';
-import MovieForm from './components/movieForm';
-import SearchBar from './components/searchBar';
+import Dashboard from './components/dashboard';
+import TMDBMovies from './components/tmdbMovies';
+import MovieCollection from './components/movieCollection';
+import Watchlist from './components/watchlist';
+import ReviewsPage from './components/reviewsPage';
+import ReviewForm from './components/reviewForm';
 import SettingsPage from './components/settingsPage';
 
-import initialMovies from './data/movies';
+import {
+  getCollection,
+  saveCollection,
+  getWatchlist,
+  saveWatchlist,
+  getReviews,
+  saveReviews,
+  getSavedTheme,
+  saveTheme
+} from './utils/storage';
 
 function App() {
-  const [movies, setMovies] = useState(initialMovies);
   const [activePage, setActivePage] = useState('dashboard');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedGenre, setSelectedGenre] = useState('all');
 
-  const [theme, setTheme] = useState(() => {
-    try {
-      return localStorage.getItem('infomovies-theme') || 'dark';
-    } catch {
-      return 'dark';
-    }
-  });
+  const [collection, setCollection] = useState(getCollection);
+  const [watchlist, setWatchlist] = useState(getWatchlist);
+  const [reviews, setReviews] = useState(getReviews);
 
+  const [theme, setTheme] = useState(getSavedTheme);
+  const [reviewMovie, setReviewMovie] = useState(null);
+  const [editingReview, setEditingReview] = useState(null);
+
+  // Simpan koleksi ke LocalStorage
+  useEffect(() => {
+    saveCollection(collection);
+  }, [collection]);
+
+  // Simpan watchlist ke LocalStorage
+  useEffect(() => {
+    saveWatchlist(watchlist);
+  }, [watchlist]);
+
+  // Simpan review ke LocalStorage
+  useEffect(() => {
+    saveReviews(reviews);
+  }, [reviews]);
+
+  // Simpan tema aplikasi
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-
-    try {
-      localStorage.setItem('infomovies-theme', theme);
-    } catch {
-      // Tema tetap aktif selama aplikasi dibuka.
-    }
+    saveTheme(theme);
   }, [theme]);
 
-  function handleAddMovie(newMovie) {
-    setMovies((previousMovies) => [
-      newMovie,
-      ...previousMovies
-    ]);
-  }
-
-  function handleResetSearch() {
-    setSearchTerm('');
-    setSelectedGenre('all');
-  }
-
-  function handleNavigate(page) {
+  function navigate(page) {
     setActivePage(page);
+    setReviewMovie(null);
+    setEditingReview(null);
+
     window.scrollTo({
       top: 0,
       behavior: 'smooth'
     });
   }
 
-  const genres = [
-    ...new Set(movies.flatMap((movie) => movie.genres))
-  ].sort();
+  function addToCollection(movie) {
+    setCollection((previous) => {
+      if (previous.some((item) => item.id === movie.id)) {
+        return previous;
+      }
 
-  const filteredMovies = movies.filter((movie) => {
-    const keyword = searchTerm.toLowerCase().trim();
+      return [
+        {
+          ...movie,
+          watchStatus: 'plan'
+        },
+        ...previous
+      ];
+    });
+  }
 
-    const matchesSearch =
-      movie.title.toLowerCase().includes(keyword) ||
-      movie.director.toLowerCase().includes(keyword) ||
-      String(movie.year).includes(keyword);
+  function removeFromCollection(movieId) {
+    setCollection((previous) =>
+      previous.filter((movie) => movie.id !== movieId)
+    );
+  }
 
-    const matchesGenre =
-      selectedGenre === 'all' ||
-      movie.genres.some(
-        (genre) =>
-          genre.toLowerCase() === selectedGenre.toLowerCase()
+  function updateWatchStatus(movieId, status) {
+    setCollection((previous) =>
+      previous.map((movie) =>
+        movie.id === movieId
+          ? { ...movie, watchStatus: status }
+          : movie
+      )
+    );
+  }
+
+  function addToWatchlist(movie) {
+    setWatchlist((previous) => {
+      if (previous.some((item) => item.id === movie.id)) {
+        return previous;
+      }
+
+      return [movie, ...previous];
+    });
+  }
+
+  function removeFromWatchlist(movieId) {
+    setWatchlist((previous) =>
+      previous.filter((movie) => movie.id !== movieId)
+    );
+  }
+
+  function moveToCollection(movie) {
+    addToCollection(movie);
+    removeFromWatchlist(movie.id);
+  }
+
+  function startReview(movie) {
+    setReviewMovie(movie);
+    setEditingReview(null);
+    setActivePage('reviews');
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    });
+  }
+
+  function saveReview(review) {
+    setReviews((previous) => {
+      const existing = previous.some(
+        (item) => item.id === review.id
       );
 
-    return matchesSearch && matchesGenre;
-  });
+      if (existing) {
+        return previous.map((item) =>
+          item.id === review.id ? review : item
+        );
+      }
 
-  const averageRating = movies.length
-    ? movies.reduce(
-      (total, movie) => total + movie.rating,
-      0
-    ) / movies.length
-    : 0;
+      return [review, ...previous];
+    });
 
-  const topRatedMovie = movies.length
-    ? movies.reduce((top, movie) =>
-      movie.rating > top.rating ? movie : top
-    ).title
-    : '-';
+    // Pastikan film yang sudah direview juga masuk koleksi.
+    setCollection((previous) => {
+      if (previous.some((item) => item.id === review.movieId)) {
+        return previous;
+      }
 
-  const hasActiveFilter =
-    searchTerm.trim() !== '' ||
-    selectedGenre !== 'all';
+      return [
+        {
+          id: review.movieId,
+          title: review.movieTitle,
+          poster_path: review.posterPath,
+          release_date: review.releaseDate,
+          watchStatus: 'watched'
+        },
+        ...previous
+      ];
+    });
+
+    setReviewMovie(null);
+    setEditingReview(null);
+  }
+
+  function deleteReview(reviewId) {
+    setReviews((previous) =>
+      previous.filter((review) => review.id !== reviewId)
+    );
+  }
 
   function renderPage() {
     switch (activePage) {
-      case 'all':
-      return (
-        <>
-          <WelcomeBanner />
-
-          <MovieStats
-            totalMovies={movies.length}
-            averageRating={averageRating}
-            topRatedMovie={topRatedMovie}
-          />
-
-          <MovieForm onAddMovie={handleAddMovie} />
-
-          <SearchBar
-            searchTerm={searchTerm}
-            onSearchChange={setSearchTerm}
-            selectedGenre={selectedGenre}
-            onGenreChange={setSelectedGenre}
-            genres={genres}
-            onReset={handleResetSearch}
-          />
-
-          <MovieList
-            movies={filteredMovies}
-            emptyMessage="Belum ada film di koleksi."
-          />
-
-          <SettingsPage
-            theme={theme}
-            onThemeChange={setTheme}
-          />
-        </>
-        );
-        
-      case 'film':
+      case 'discover':
         return (
-          <MovieList
-            movies={movies}
-            emptyMessage="Belum ada film di koleksi. Tambahkan film melalui menu + Log."
+          <TMDBMovies
+            collection={collection}
+            watchlist={watchlist}
+            onAddToCollection={addToCollection}
+            onAddToWatchlist={addToWatchlist}
+            onWriteReview={startReview}
           />
         );
 
-      case 'log':
+      case 'collection':
         return (
-          <MovieForm onAddMovie={handleAddMovie} />
+          <MovieCollection
+            movies={collection}
+            onUpdateStatus={updateWatchStatus}
+            onRemove={removeFromCollection}
+            onWriteReview={startReview}
+          />
         );
 
-      case 'search':
+      case 'watchlist':
         return (
-          <>
-            <SearchBar
-              searchTerm={searchTerm}
-              onSearchChange={setSearchTerm}
-              selectedGenre={selectedGenre}
-              onGenreChange={setSelectedGenre}
-              genres={genres}
-              onReset={handleResetSearch}
+          <Watchlist
+            movies={watchlist}
+            onRemove={removeFromWatchlist}
+            onMoveToCollection={moveToCollection}
+          />
+        );
+
+      case 'reviews':
+        if (reviewMovie) {
+          return (
+            <ReviewForm
+              movie={reviewMovie}
+              onSave={saveReview}
+              onCancel={() => setReviewMovie(null)}
             />
+          );
+        }
 
-            <MovieList
-              movies={filteredMovies}
-              emptyMessage={
-                hasActiveFilter
-                  ? 'Film tidak ditemukan. Coba kata kunci atau genre lain.'
-                  : 'Belum ada data film.'
-              }
-            />
-          </>
+        return (
+          <ReviewsPage
+            reviews={reviews}
+            onSave={saveReview}
+            onDelete={deleteReview}
+          />
         );
 
       case 'settings':
@@ -177,15 +233,12 @@ function App() {
       case 'dashboard':
       default:
         return (
-          <>
-            <WelcomeBanner />
-
-            <MovieStats
-              totalMovies={movies.length}
-              averageRating={averageRating}
-              topRatedMovie={topRatedMovie}
-            />
-          </>
+          <Dashboard
+            collection={collection}
+            reviews={reviews}
+            watchlist={watchlist}
+            onNavigate={navigate}
+          />
         );
     }
   }
@@ -194,7 +247,7 @@ function App() {
     <>
       <Header
         activePage={activePage}
-        onNavigate={handleNavigate}
+        onNavigate={navigate}
       />
 
       <main key={activePage}>
@@ -202,7 +255,12 @@ function App() {
       </main>
 
       <footer>
-        <p>&copy; 2026 infoMovies. All rights reserved.</p>
+        <p>
+          &copy; 2026 infoMovies. All rights reserved.
+        </p>
+        <p className="footer-attribution">
+          Movie data provided by TMDB.
+        </p>
       </footer>
     </>
   );
