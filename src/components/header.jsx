@@ -1,37 +1,41 @@
-function Header() {
-    const navigation = [
-        { label: 'Dashboard', href: '#dashboard' },
-        { label: 'Film', href: '#movie-catalog' },
-        { label: '+ Log', href: '#movie-form' },
-        { label: 'Search', href: '#search' }
-    ];
+const navigation = [
+    { id: 'dashboard', label: 'Dashboard' },
+    { id: 'film', label: 'Film' },
+    { id: 'log', label: '+ Log' },
+    { id: 'search', label: 'Search' },
+    { id: 'settings', label: 'Settings' }
+];
 
+function Header({ activePage, onNavigate }) {
     return (
         <header id="mainHeader">
-            <a
-                id="appBranding"
-                className="navbar-brand"
-                href="#dashboard"
-            >
-                <span className="brand-mark" aria-hidden="true">
-                    ✦
-                </span>
+            <div className="header-inner">
 
-                <span>infoMovies</span>
-            </a>
+                <button
+                    id="appBranding"
+                    type="button"
+                    onClick={() => onNavigate('all')}
+                    title="Tampilkan seluruh halaman infoMovies"
+                >
+                    <span className="brand-mark">✦</span>
+                    <span>infoMovies</span>
+                </button>
 
-            <nav aria-label="Navigasi utama">
-                {navigation.map((item, index) => (
-                    <a
-                        key={item.href}
-                        className="nav-link"
-                        href={item.href}
-                        aria-current={index === 0 ? 'page' : undefined}
-                    >
-                        {item.label}
-                    </a>
-                ))}
-            </nav>
+                <nav className="site-navigation">
+                    {navigation.map((item) => (
+                        <button
+                            key={item.id}
+                            type="button"
+                            className={`site-nav-link ${activePage === item.id ? 'active' : ''
+                                }`}
+                            onClick={() => onNavigate(item.id)}
+                        >
+                            {item.label}
+                        </button>
+                    ))}
+                </nav>
+
+            </div>
         </header>
     );
 }
