@@ -1,8 +1,9 @@
 const navigation = [
     { id: 'dashboard', label: 'Dashboard' },
-    { id: 'film', label: 'Film' },
-    { id: 'log', label: '+ Log' },
-    { id: 'search', label: 'Search' },
+    { id: 'discover', label: 'Discover' },
+    { id: 'collection', label: 'My Collection' },
+    { id: 'reviews', label: 'My Reviews' },
+    { id: 'watchlist', label: 'Watchlist' },
     { id: 'settings', label: 'Settings' }
 ];
 
@@ -14,14 +15,14 @@ function Header({ activePage, onNavigate }) {
                 <button
                     id="appBranding"
                     type="button"
-                    onClick={() => onNavigate('all')}
-                    title="Tampilkan seluruh halaman infoMovies"
+                    onClick={() => onNavigate('dashboard')}
+                    title="Kembali ke Dashboard"
                 >
                     <span className="brand-mark">✦</span>
                     <span>infoMovies</span>
                 </button>
 
-                <nav className="site-navigation">
+                <nav className="site-navigation" aria-label="Main navigation">
                     {navigation.map((item) => (
                         <button
                             key={item.id}
@@ -29,6 +30,9 @@ function Header({ activePage, onNavigate }) {
                             className={`site-nav-link ${activePage === item.id ? 'active' : ''
                                 }`}
                             onClick={() => onNavigate(item.id)}
+                            aria-current={
+                                activePage === item.id ? 'page' : undefined
+                            }
                         >
                             {item.label}
                         </button>
